@@ -12,7 +12,7 @@
 //   +------------+----------+----------+--------------+------------------+
 //   - All multi-byte integers on the wire use Network Byte Order (Big-Endian).
 //   - magic    : Constant 0x5A5A ('Z','Z' in ASCII) to reject invalid traffic.
-//   - cmd      : Command ID (heartbeat, telemetry upload, or server reply).
+//   - cmd      : Command ID (heartbeat, telemetry, reply, or status query).
 //   - len      : Exact byte length of the payload that follows the header.
 //   - checksum : Integrity check over (cmd + payload) to detect corruption.
 //   - payload  : Application data (e.g., "sensor-01|temp=36.5").
@@ -43,7 +43,7 @@ enum Command : uint16_t {
     CMD_HEARTBEAT = 1, // Keep-alive ping from a device (payload = device_id)
     CMD_TELEMETRY = 2, // Sensor data upload (payload = "device_id|metrics")
     CMD_REPLY     = 3, // Server acknowledgment / response frame
-    CMD_QUERY = 4,
+    CMD_QUERY     = 4, // Query latest cached telemetry by device_id
 };
 
 class DeviceMessage : public protocol::ProtocolMessage {

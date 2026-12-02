@@ -44,13 +44,16 @@ static RateLimiter     g_limiter(5000.0, 500.0); // Default: 5000 req/s, burst 5
 // Background Health Check: Periodic Async Timer (No Extra Thread Needed)
 // =============================================================================
 void cleanup_timer_cb(WFTimerTask* timer) {
+    // Stop rescheduling if canceled during graceful shutdown.
     if (timer->get_state() != WFT_STATE_SUCCESS) {
         return;
     }
 
+    // Evict devices idle > 10s and stale rate-limiter buckets idle > 60s.
     g_manager.cleanup_expired(10);
     g_limiter.cleanup_idle(60.0);
 
+    // Reschedule the next 5-second patrol in the same SeriesWork chain.
     WFTimerTask* next = WFTaskFactory::create_timer_task(
         "cleanup_timer", 5, 0, cleanup_timer_cb);
     series_of(timer)->push_back(next);
@@ -68,11 +71,13 @@ void process(DeviceTask* task) {
     uint16_t cmd = req->get_cmd();
     const std::string& data = req->get_payload();
 
+    // Every server response carries CMD_REPLY in its 12-byte header.
     resp->set_cmd(CMD_REPLY);
 
     if (cmd == CMD_HEARTBEAT) {
         g_metrics.heartbeat_count.fetch_add(1, std::memory_order_relaxed);
 
+        // Expected payload: "<device_id>" -> replies "PONG:<device_id>".
         if (data.empty()) {
             resp->set_payload("ERR:EMPTY_ID");
         } else {
@@ -82,6 +87,7 @@ void process(DeviceTask* task) {
     } else if (cmd == CMD_TELEMETRY) {
         g_metrics.telemetry_count.fetch_add(1, std::memory_order_relaxed);
 
+        // Expected payload: "<device_id>|<metrics>", e.g., "sensor-01|temp=36.5".
         size_t pos = data.find('|');
         if (pos == std::string::npos || pos == 0) {
             resp->set_payload("ERR:BAD_FORMAT");
@@ -107,6 +113,7 @@ void process(DeviceTask* task) {
             series_of(task)->push_back(io_task);
         }
     } else if (cmd == CMD_QUERY) {
+        // Expected payload: "<device_id>" -> replies "FOUND:<last_data>" or "NOT_FOUND".
         if (data.empty()) {
             resp->set_payload("ERR:BAD_FORMAT");
         } else {
@@ -160,8 +167,10 @@ int main(int argc, char* argv[]) {
 
         WFTaskFactory::create_timer_task("cleanup_timer", 5, 0, cleanup_timer_cb)->start();
 
+        // Block main thread until SIGINT (Ctrl+C) arrives.
         wait_group.wait();
 
+        // Drain in-flight requests cleanly before closing the WAL descriptor.
         WFTaskFactory::cancel_by_name("cleanup_timer");
         http_server.stop();
         bin_server.stop();
