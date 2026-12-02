@@ -1,0 +1,21 @@
+# Build directories & CMake artifacts
+build/
+build-release/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+*.o
+*.a
+*.so
+*.out
+
+# IDE configuration
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Runtime logs & data files
+*.log
+telemetry.log
