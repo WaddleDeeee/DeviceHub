@@ -1,0 +1,243 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 732" width="1120" height="732">
+  <defs>
+    <!-- Subtle card drop shadow -->
+    <filter id="shadow" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+
+    <!-- Arrowhead markers -->
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#2563EB"/>
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#D97706"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#7C3AED"/>
+    </marker>
+
+    <style>
+      .sans { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif; }
+      .mono { font-family: 'Cascadia Mono', 'JetBrains Mono', Consolas, 'SFMono-Regular', monospace; }
+      .title { font-size: 20px; font-weight: 700; fill: #0F172A; letter-spacing: -0.3px; }
+      .subtitle { font-size: 12.5px; font-weight: 400; fill: #475569; }
+      .section-hdr { font-size: 11.5px; font-weight: 700; letter-spacing: 0.6px; }
+      .card-title { font-size: 13.5px; font-weight: 700; fill: #0F172A; }
+      .card-sub { font-size: 11px; fill: #334155; }
+      .card-mono { font-size: 10.5px; fill: #1E293B; }
+      .edge-label { font-size: 10px; font-weight: 600; }
+      .badge-num { font-size: 11px; font-weight: 700; fill: #FFFFFF; }
+      .pill-text { font-size: 10px; font-weight: 600; }
+      .caption { font-size: 11.5px; fill: #475569; font-style: italic; }
+    </style>
+  </defs>
+
+  <!-- White Canvas with Crisp Academic Frame -->
+  <rect x="1" y="1" width="1118" height="730" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+
+  <!-- Header Title -->
+  <text x="560" y="33" text-anchor="middle" class="sans title">DeviceHub System Architecture</text>
+  <text x="560" y="52" text-anchor="middle" class="sans subtitle">Single-Process, Multi-Reactor Dual-Protocol IoT Telemetry Gateway (C++14 · Sogou Workflow)</text>
+
+  <!-- ==================== ROW 1: EXTERNAL CLIENTS ==================== -->
+  <g filter="url(#shadow)">
+    <rect x="54" y="68" width="532" height="56" rx="8" fill="#F8FAFC" stroke="#475569" stroke-width="1.5"/>
+  </g>
+  <text x="320" y="91" text-anchor="middle" class="sans card-title">IoT Devices / Benchmark Load Generator</text>
+  <text x="320" y="110" text-anchor="middle" class="mono card-mono" fill="#475569">100+ Persistent TCP Connections · 12-Byte Big-Endian Binary Wire Protocol</text>
+
+  <g filter="url(#shadow)">
+    <rect x="646" y="68" width="420" height="56" rx="8" fill="#F8FAFC" stroke="#475569" stroke-width="1.5"/>
+  </g>
+  <text x="856" y="91" text-anchor="middle" class="sans card-title">Operators / Monitoring / curl</text>
+  <text x="856" y="110" text-anchor="middle" class="mono card-mono" fill="#475569">HTTP/1.1 Control Queries · Live JSON Observability</text>
+
+  <!-- ==================== PROCESS BOUNDARY ==================== -->
+  <rect x="36" y="172" width="1048" height="418" rx="12" fill="#FAFBFD" stroke="#94A3B8" stroke-width="1.6" stroke-dasharray="7,4"/>
+
+  <!-- Process Badge centered cleanly between left (x=410) and right (x=785) arrows -->
+  <rect x="444" y="161" width="322" height="21" rx="5" fill="#334155"/>
+  <text x="605" y="175" text-anchor="middle" class="sans pill-text" fill="#FFFFFF">DeviceHub Process · Multi-Reactor · Graceful SIGINT</text>
+
+  <!-- External Arrows: Left (Data Plane) -->
+  <line x1="230" y1="124" x2="230" y2="196" stroke="#2563EB" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <rect x="52" y="132" width="170" height="22" rx="4" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+  <text x="137" y="147" text-anchor="middle" class="mono edge-label" fill="#1D4ED8">HEARTBEAT / TELEM / QUERY</text>
+
+  <line x1="410" y1="200" x2="410" y2="128" stroke="#2563EB" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#arrow-blue)"/>
+  <rect x="418" y="132" width="172" height="22" rx="4" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+  <text x="504" y="147" text-anchor="middle" class="mono edge-label" fill="#1D4ED8">Deferred ACK / PONG / ERR</text>
+
+  <!-- External Arrows: Right (Control Plane) -->
+  <line x1="785" y1="124" x2="785" y2="196" stroke="#059669" stroke-width="2" marker-end="url(#arrow-teal)"/>
+  <rect x="688" y="132" width="89" height="22" rx="4" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
+  <text x="732.5" y="147" text-anchor="middle" class="mono edge-label" fill="#047857">HTTP GET</text>
+
+  <line x1="925" y1="200" x2="925" y2="128" stroke="#059669" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#arrow-teal)"/>
+  <rect x="933" y="132" width="122" height="22" rx="4" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
+  <text x="994" y="147" text-anchor="middle" class="mono edge-label" fill="#047857">200 OK · JSON</text>
+
+  <!-- ==================== LEFT: DATA PLANE ==================== -->
+  <rect x="54" y="200" width="532" height="374" rx="10" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.5"/>
+  <path d="M 64 200 L 576 200 Q 586 200 586 210 L 586 228 L 54 228 L 54 210 Q 54 200 64 200 Z" fill="#DBEAFE"/>
+  <text x="70" y="218" class="sans section-hdr" fill="#1E40AF">DATA PLANE · DeviceServer (Binary TCP :9000)</text>
+
+  <!-- Stage 1: DeviceMessage -->
+  <g filter="url(#shadow)">
+    <rect x="70" y="238" width="500" height="64" rx="7" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.4"/>
+  </g>
+  <circle cx="91" cy="258" r="10.5" fill="#2563EB"/>
+  <text x="91" y="262" text-anchor="middle" class="sans badge-num">1</text>
+  <text x="110" y="258" class="sans card-title">DeviceMessage — Binary Protocol Codec &amp; Framing</text>
+  <text x="110" y="275" class="sans card-sub"><tspan class="mono" font-weight="600">append()</tspan>: incremental parser (fragmentation, sticky framing, checksum)</text>
+  <text x="110" y="291" class="sans card-sub"><tspan class="mono" font-weight="600">encode()</tspan>: scatter-gather <tspan class="mono">writev(iovec)</tspan> zero-copy header+payload</text>
+
+  <!-- Arrow 1 -> 2 -->
+  <line x1="320" y1="302" x2="320" y2="314" stroke="#2563EB" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+
+  <!-- Stage 2: RateLimiter -->
+  <g filter="url(#shadow)">
+    <rect x="70" y="318" width="500" height="64" rx="7" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.4"/>
+  </g>
+  <circle cx="91" cy="338" r="10.5" fill="#2563EB"/>
+  <text x="91" y="342" text-anchor="middle" class="sans badge-num">2</text>
+  <text x="110" y="338" class="sans card-title">RateLimiter — 16-Shard Per-Device Token Bucket</text>
+  <text x="110" y="355" class="sans card-sub"><tspan class="mono" font-weight="600">allow(dev_id)</tspan>: O(1) lazy refill via <tspan class="mono">steady_clock</tspan> (no refill threads)</text>
+  <text x="110" y="371" class="sans card-sub">Per-device isolation; fast-rejects flooding with <tspan class="mono" fill="#B91C1C" font-weight="600">ERR:RATE_LIMIT</tspan></text>
+
+  <!-- Arrow 2 -> 3 -->
+  <line x1="320" y1="382" x2="320" y2="394" stroke="#2563EB" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+
+  <!-- Stage 3: DeviceManager -->
+  <g filter="url(#shadow)">
+    <rect x="70" y="398" width="500" height="64" rx="7" fill="#FFFFFF" stroke="#4F46E5" stroke-width="1.5"/>
+  </g>
+  <circle cx="91" cy="418" r="10.5" fill="#4F46E5"/>
+  <text x="91" y="422" text-anchor="middle" class="sans badge-num">3</text>
+  <text x="110" y="418" class="sans card-title">DeviceManager — 16-Shard Online Device Registry</text>
+  <text x="110" y="435" class="sans card-sub">16 independent mutex-guarded shards (<tspan class="mono">std::hash&lt;string&gt; % 16</tspan>)</text>
+  <text x="110" y="451" class="sans card-sub">Low-contention updates (<tspan class="mono">last_data, last_seen, msg_count</tspan>)</text>
+
+  <!-- Arrow 3 -> 4 -->
+  <line x1="320" y1="462" x2="320" y2="474" stroke="#D97706" stroke-width="1.8" marker-end="url(#arrow-amber)"/>
+
+  <!-- Stage 4: TelemetryLogger -->
+  <g filter="url(#shadow)">
+    <rect x="70" y="478" width="500" height="82" rx="7" fill="#FFFBEB" stroke="#F59E0B" stroke-width="1.5"/>
+  </g>
+  <circle cx="91" cy="498" r="10.5" fill="#D97706"/>
+  <text x="91" y="502" text-anchor="middle" class="sans badge-num">4</text>
+  <text x="110" y="498" class="sans card-title">TelemetryLogger — Non-Blocking Async WAL Writer</text>
+  <text x="110" y="516" class="sans card-sub">Lock-free byte-range reservation via <tspan class="mono" font-weight="600">atomic&lt;off_t&gt;::fetch_add</tspan></text>
+  <text x="110" y="533" class="sans card-sub">Attaches <tspan class="mono" font-weight="600">WFFileIOTask (create_pwrite_task)</tspan> to <tspan class="mono">SeriesWork</tspan></text>
+  <text x="110" y="550" class="sans card-sub">Handler returns immediately; <tspan font-weight="600" fill="#B45309">Deferred ACK</tspan> sent after write succeeds</text>
+
+  <!-- ==================== RIGHT-TOP: CONTROL PLANE ==================== -->
+  <rect x="646" y="200" width="420" height="224" rx="10" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.5"/>
+  <path d="M 656 200 L 1056 200 Q 1066 200 1066 210 L 1066 228 L 646 228 L 646 210 Q 646 200 656 200 Z" fill="#D1FAE5"/>
+  <text x="662" y="218" class="sans section-hdr" fill="#065F46">CONTROL PLANE · WFHttpServer (HTTP :8080)</text>
+
+  <!-- HttpAdmin Card -->
+  <g filter="url(#shadow)">
+    <rect x="664" y="238" width="384" height="100" rx="7" fill="#FFFFFF" stroke="#34D399" stroke-width="1.4"/>
+  </g>
+  <text x="680" y="258" class="sans card-title">HttpAdmin::handle() — Observability Router</text>
+
+  <rect x="680" y="268" width="96" height="19" rx="4" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
+  <text x="728" y="281" text-anchor="middle" class="mono pill-text" fill="#065F46">GET /devices</text>
+  <text x="786" y="281" class="sans card-sub">Live JSON snapshot (16 shards)</text>
+
+  <rect x="680" y="291" width="96" height="19" rx="4" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
+  <text x="728" y="304" text-anchor="middle" class="mono pill-text" fill="#065F46">GET /metrics</text>
+  <text x="786" y="304" class="sans card-sub">Throughput &amp; rate-limit counters</text>
+
+  <rect x="680" y="314" width="96" height="19" rx="4" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
+  <text x="728" y="327" text-anchor="middle" class="mono pill-text" fill="#065F46">GET /health</text>
+  <text x="786" y="327" class="sans card-sub">Liveness probe (<tspan class="mono">{"status":"ok"}</tspan>)</text>
+
+  <!-- Arrow HttpAdmin -> ServerMetrics -->
+  <line x1="856" y1="338" x2="856" y2="352" stroke="#059669" stroke-width="1.6" stroke-dasharray="4,2" marker-end="url(#arrow-teal)"/>
+
+  <!-- ServerMetrics Card -->
+  <g filter="url(#shadow)">
+    <rect x="664" y="356" width="384" height="54" rx="7" fill="#FFFFFF" stroke="#34D399" stroke-width="1.4"/>
+  </g>
+  <text x="680" y="377" class="sans card-title">ServerMetrics — Lock-Free Atomic Counters</text>
+  <text x="680" y="396" class="mono card-mono" fill="#065F46">total_requests · heartbeat · telemetry · rate_limited</text>
+
+  <!-- ==================== RIGHT-BOTTOM: BACKGROUND PATROL ==================== -->
+  <rect x="646" y="442" width="420" height="132" rx="10" fill="#F5F3FF" stroke="#C4B5FD" stroke-width="1.5"/>
+  <path d="M 656 442 L 1056 442 Q 1066 442 1066 452 L 1066 470 L 646 470 L 646 452 Q 646 442 656 442 Z" fill="#EDE9FE"/>
+  <text x="662" y="460" class="sans section-hdr" fill="#5B21B6">BACKGROUND PATROL · Named WFTimerTask (Every 5s)</text>
+
+  <g filter="url(#shadow)">
+    <rect x="664" y="480" width="384" height="38" rx="6" fill="#FFFFFF" stroke="#A78BFA" stroke-width="1.3"/>
+  </g>
+  <text x="680" y="503" class="sans card-sub"><tspan class="mono" font-weight="700" fill="#5B21B6">cleanup_expired(10s)</tspan> → Evicts idle devices</text>
+
+  <g filter="url(#shadow)">
+    <rect x="664" y="526" width="384" height="38" rx="6" fill="#FFFFFF" stroke="#A78BFA" stroke-width="1.3"/>
+  </g>
+  <text x="680" y="549" class="sans card-sub"><tspan class="mono" font-weight="700" fill="#5B21B6">cleanup_idle(60s)</tspan> → Prunes idle buckets</text>
+
+  <!-- ==================== CROSS-PLANE CONNECTIONS (GUTTER x=586..646) ==================== -->
+  <!-- 1. Data Plane -> ServerMetrics (atomic++) -->
+  <path d="M 586 383 L 660 383" fill="none" stroke="#475569" stroke-width="1.6" stroke-dasharray="4,2" marker-end="url(#arrow-slate)"/>
+
+  <!-- 2. HttpAdmin -> DeviceManager (read snapshot) with white halo over crossing -->
+  <path d="M 664 278 L 626 278 L 626 418 L 574 418" fill="none" stroke="#FAFBFD" stroke-width="5"/>
+  <path d="M 664 278 L 626 278 L 626 418 L 574 418" fill="none" stroke="#059669" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#arrow-teal)"/>
+
+  <!-- 3. Background Patrol -> DeviceManager (evict > 10s) -->
+  <path d="M 664 499 L 611 499 L 611 446 L 574 446" fill="none" stroke="#7C3AED" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#arrow-purple)"/>
+
+  <!-- 4. Background Patrol -> RateLimiter (prune > 60s) -->
+  <path d="M 664 545 L 598 545 L 598 350 L 574 350" fill="none" stroke="#FAFBFD" stroke-width="5"/>
+  <path d="M 664 545 L 598 545 L 598 350 L 574 350" fill="none" stroke="#7C3AED" stroke-width="1.6" stroke-dasharray="4,3" marker-end="url(#arrow-purple)"/>
+
+  <!-- Clean Gutter Labels -->
+  <text x="636" y="271" text-anchor="middle" class="sans" font-size="9.5" font-weight="600" fill="#047857">snapshot</text>
+  <rect x="631" y="369" width="32" height="12" rx="2" fill="#FAFBFD"/>
+  <text x="647" y="378" text-anchor="middle" class="sans" font-size="9" font-weight="600" fill="#475569">atomic</text>
+  <text x="636" y="493" text-anchor="middle" class="sans" font-size="9.5" font-weight="600" fill="#6D28D9">sweep</text>
+
+  <!-- ==================== BOTTOM: PERSISTENT STORAGE (WAL) ==================== -->
+  <line x1="320" y1="560" x2="320" y2="616" stroke="#D97706" stroke-width="2.2" marker-end="url(#arrow-amber)"/>
+  <rect x="330" y="593" width="206" height="20" rx="4" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1"/>
+  <text x="433" y="606.5" text-anchor="middle" class="mono edge-label" fill="#B45309">async pwrite() · non-overlapping</text>
+
+  <!-- WAL Storage Box with Cylinder Icon -->
+  <g filter="url(#shadow)">
+    <rect x="100" y="620" width="440" height="64" rx="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1.6"/>
+  </g>
+  <g transform="translate(120, 632)">
+    <ellipse cx="18" cy="7" rx="16" ry="5.5" fill="#FDE68A" stroke="#D97706" stroke-width="1.5"/>
+    <path d="M 2 7 L 2 31 A 16 5.5 0 0 0 34 31 L 34 7" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5"/>
+    <path d="M 2 15 A 16 5.5 0 0 0 34 15" fill="none" stroke="#D97706" stroke-width="1.1" opacity="0.6"/>
+    <path d="M 2 23 A 16 5.5 0 0 0 34 23" fill="none" stroke="#D97706" stroke-width="1.1" opacity="0.6"/>
+    <ellipse cx="18" cy="7" rx="16" ry="5.5" fill="#FDE68A" stroke="#D97706" stroke-width="1.5"/>
+  </g>
+  <text x="168" y="644" class="sans card-title" fill="#92400E">telemetry.log — Append-Only WAL</text>
+  <text x="168" y="661" class="sans card-sub">RAII fd · Resumes EOF via <tspan class="mono">lseek(SEEK_END)</tspan> · Page Cache</text>
+  <text x="168" y="676" class="sans card-sub" fill="#92400E">Verified: 300,000 concurrent writes = 300,000 exact lines (0 lost)</text>
+
+  <!-- ==================== BOTTOM-RIGHT: LEGEND & VERIFIED METRICS ==================== -->
+  <rect x="646" y="620" width="420" height="64" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.3"/>
+  <text x="662" y="638" class="sans" font-size="11" font-weight="700" fill="#334155">LEGEND &amp; BENCHMARK (4-vCPU VM, -O3, 100×3000)</text>
+  <line x1="662" y1="653" x2="688" y2="653" stroke="#2563EB" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <text x="696" y="657" class="sans" font-size="10.5" fill="#334155">Hot-path / WAL</text>
+  <line x1="820" y1="653" x2="846" y2="653" stroke="#059669" stroke-width="1.8" stroke-dasharray="4,2" marker-end="url(#arrow-teal)"/>
+  <text x="854" y="657" class="sans" font-size="10.5" fill="#334155">Read / Reply / Patrol Sweep</text>
+  <text x="662" y="675" class="mono" font-size="10.2" font-weight="600" fill="#0F172A">Mem: 210.8k QPS (1.85ms) | WAL: 152.6k QPS (1.84ms)</text>
+
+  <!-- ==================== ACADEMIC FIGURE CAPTION ==================== -->
+  <text x="560" y="712" text-anchor="middle" class="sans caption">
+    Fig. 1. DeviceHub architecture: non-blocking binary telemetry data plane (Port 9000), HTTP observability control plane (Port 8080), 16-shard state, and async WAL.
+  </text>
+</svg>

@@ -8,28 +8,7 @@ DeviceHub handles persistent binary telemetry connections on a custom 12-byte wi
 
 ## Architecture
 
-```text
-  [IoT Devices / Bench Clients]                   [Ops / Monitoring / curl]
-     | (12-byte Binary TCP)                          | (HTTP/1.1 + JSON)
-     v                                               v
-  Port 9000: DeviceServer (Data Plane)          Port 8080: WFHttpServer (Control Plane)
-     |  1. DeviceMessage::append()                   |  HttpAdmin::handle()
-     |     - Fragmentation & sticky framing          |    - GET /devices
-     |     - Magic & rolling checksum verify         |    - GET /health
-     |  2. RateLimiter::allow(dev_id)                |    - GET /metrics
-     |     - 16-shard lazy-refill Token Bucket       |
-     |  3. DeviceManager (16-shard registry) <-------+
-     |  4. TelemetryLogger (Async WAL)
-     |     - Lock-free atomic offset reservation
-     |     - Workflow SeriesWork + create_pwrite_task
-     |     - Deferred ACK sent only after write completes
-     v
-  [telemetry.log] (Append-Only WAL)
-
-  Background Patrol: Self-rescheduling named WFTimerTask (every 5s)
-    - Evicts devices idle > 10s
-    - Cleans up stale rate-limiter buckets idle > 60s
-```
+![DeviceHub System Architecture](docs/architecture.svg)
 
 ---
 
@@ -70,14 +49,16 @@ All multi-byte header fields use **Network Byte Order (Big-Endian)**.
 ```text
 devicehub/
 ├── CMakeLists.txt
+├── docs/
+│   └── architecture.svg          # System architecture diagram
 ├── src/
 │   ├── DeviceMessage.h / .cpp    # Binary protocol framing, scatter-gather encode, streaming append
 │   ├── DeviceManager.h / .cpp    # 16-shard thread-safe online device registry
 │   ├── RateLimiter.h / .cpp      # 16-shard per-device lazy-refill Token Bucket
 │   ├── TelemetryLogger.h / .cpp  # RAII async WAL writer (Workflow File I/O + atomic offset)
 │   ├── HttpAdmin.h / .cpp        # Port 8080 HTTP/JSON control plane (/devices, /health, /metrics)
-│   ├── server.cpp                # Entry point, Port 9000 binary dispatcher, patrol time
-│   └── bench.cpp                 # Standalone multi-threaded POSIX-socket load generato
+│   ├── server.cpp                # Entry point, Port 9000 binary dispatcher, patrol timer
+│   └── bench.cpp                 # Standalone multi-threaded POSIX-socket load generator
 └── tests/
     └── unit_tests.cpp            # GoogleTest suite (protocol, concurrency, rate limiting)
 ```
@@ -97,7 +78,7 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j$(nproc)
 ```
 
-### Run Serve
+### Run Server
 ```bash
 # Usage: ./build/devicehub_server [binary_port] [http_port] [rate_per_sec] [burst]
 ./build/devicehub_server 9000 8080 5000 500
@@ -118,19 +99,20 @@ ctest --test-dir build --output-on-failure
 ### Run Benchmark Client
 ```bash
 # Usage: ./build/devicehub_bench [num_clients] [requests_per_client]
-./build/devicehub_bench 100 1000
+./build/devicehub_bench 100 3000
 ```
 
 ---
 
 ## Benchmark Results
 
-Measured on a 4-vCPU Ubuntu Linux VM (`GCC 13.3.0`, `-O3` Release, loopback) using `devicehub_bench` with 100 concurrent persistent TCP connections:
+Measured under identical workloads (`100` concurrent persistent TCP connections × `3,000` requests = `300,000` total requests) on a 4-vCPU Ubuntu Linux VM (`GCC 13.3.0`, `-O3` Release, loopback) to quantify the durability overhead of per-request async WAL logging against an in-memory baseline:
 
 | Mode | Workload | Fail | Throughput (QPS) | Avg Latency | P50 | P95 | P99 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **In-Memory Only** (16-shard lock) | 100 × 3,000 = 300,000 reqs | 0 | **210,806 req/s** | 0.448 ms | 0.361 ms | 1.016 ms | **1.852 ms** |
-| **Per-Request Async WAL** (`pwrite`) | 100 × 1,000 = 100,000 reqs | 0 | **103,408 req/s** | 0.915 ms | 0.812 ms | 1.711 ms | **2.547 ms** |
+| **In-Memory Only** (16-shard baseline) | 100 × 3,000 = 300,000 reqs | 0 | **210,806 req/s** | 0.448 ms | 0.361 ms | 1.016 ms | **1.852 ms** |
+| **Per-Request Async WAL** (`pwrite` + Deferred ACK) | 100 × 3,000 = 300,000 reqs | 0 | **152,574 req/s** | 0.638 ms | 0.564 ms | 1.221 ms | **1.841 ms** |
 
-- **WAL Integrity Verified**: `100,000` concurrent telemetry requests produced exactly `100,000` uncorrupted lines (`4.0 MB`) in `telemetry.log` with zero lost or overlapping writes.
+- **Durability Overhead**: Attaching a non-blocking async `pwrite()` WAL task (OS Page Cache) and deferring client `ACK` until write completion retains **~72% of pure in-memory throughput (>152k QPS)** with virtually identical P99 tail latency (`1.841 ms`).
+- **WAL Integrity Verified**: `300,000` concurrent telemetry requests produced exactly `300,000` uncorrupted lines (`12.0 MB`) in `telemetry.log` with zero lost or overlapping writes.
 - **Unit Test Suite**: `10 / 10` GoogleTest cases pass (`1.74s`), covering byte-by-byte TCP fragmentation, sticky-packet boundary parsing, checksum rejection, 8-thread concurrent sharded registry access, and Token Bucket refill/isolation.
