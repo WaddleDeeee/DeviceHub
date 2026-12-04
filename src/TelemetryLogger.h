@@ -26,6 +26,25 @@ namespace devicehub {
 // =============================================================================
 class TelemetryLogger {
 public:
+    // Upper bound on consecutive short-write continuations per record so
+    // pathological filesystems cannot trigger unbounded retries.
+    static constexpr int MAX_SHORT_WRITE_RETRIES = 8;
+
+    enum class WriteAction {
+        kComplete, // Full record written; invoke caller callback with true
+        kRetry,    // Short write made forward progress; schedule remaining bytes
+        kFail      // I/O error, 0-byte stall, or retry budget exhausted
+    };
+
+    // Pure state-machine step shared by production pwrite callbacks and unit tests.
+    // Updates `written` and `retries` in place and returns the next action.
+    static WriteAction advance_write(size_t total_len,
+                                     size_t& written,
+                                     int& retries,
+                                     bool io_success,
+                                     long retval,
+                                     int max_retries = MAX_SHORT_WRITE_RETRIES);
+
     TelemetryLogger();
     ~TelemetryLogger();
 
@@ -39,9 +58,13 @@ public:
     // Close the file descriptor explicitly (safe to call multiple times).
     void close_file();
 
-    // Build an async WFFileIOTask that appends "<timestamp> <device_id> <metrics>\n".
+    bool is_open() const { return fd_ >= 0; }
+
+    // Build an async WFFileIOTask that appends "<timestamp> <device_id> <metrics>\n"
+    // with automatic short-write continuation within its atomically reserved range.
     // The caller attaches the returned task to a SeriesWork via push_back().
-    // `on_done(true)` is invoked after the write succeeds; `on_done(false)` on error.
+    // `on_done(true)` is invoked ONLY after all bytes are written;
+    // `on_done(false)` is invoked once on any error, 0-byte stall, or retry exhaustion.
     WFFileIOTask* create_write_task(const std::string& device_id,
                                     const std::string& metrics,
                                     std::function<void(bool)> on_done);

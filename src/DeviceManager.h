@@ -20,8 +20,8 @@
 
 #include <stdint.h>       // uint64_t
 #include <stdio.h>        // printf()
-#include <time.h>         // time(), time_t (Unix epoch seconds)
 
+#include <chrono>         // std::chrono::steady_clock (monotonic timeout clock)
 #include <functional>     // std::hash
 #include <mutex>          // std::mutex, std::lock_guard
 #include <string>
@@ -32,10 +32,10 @@ namespace devicehub {
 
 // Snapshot of a single connected device's latest status.
 struct DeviceInfo {
-    std::string device_id; // Unique device identifier, e.g., "sensor-01"
-    std::string last_data; // Latest telemetry payload, e.g., "temp=36.5"
-    time_t      last_seen; // Timestamp (seconds) of the last received packet
-    uint64_t    msg_count; // Cumulative packets received from this device
+    std::string device_id;                           // Unique device identifier, e.g., "sensor-01"
+    std::string last_data;                           // Latest telemetry payload, e.g., "temp=36.5"
+    std::chrono::steady_clock::time_point last_seen; // Monotonic timestamp (immune to NTP jumps)
+    uint64_t    msg_count;                           // Cumulative packets received from this device
 };
 
 class DeviceManager {

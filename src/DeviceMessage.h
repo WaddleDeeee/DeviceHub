@@ -35,8 +35,11 @@
 namespace devicehub {
 
 // Fixed protocol constants evaluated at compile time (constexpr).
-static constexpr uint16_t FRAME_MAGIC = 0x5A5A; // 2-byte frame sync marker ('ZZ')
-static constexpr size_t   HEADER_SIZE = 12;     // 2(magic) + 2(cmd) + 4(len) + 4(checksum)
+static constexpr uint16_t FRAME_MAGIC        = 0x5A5A;      // 2-byte frame sync marker ('ZZ')
+static constexpr size_t   HEADER_SIZE        = 12;          // 2(magic) + 2(cmd) + 4(len) + 4(checksum)
+static constexpr uint32_t MAX_PAYLOAD_SIZE   = 64 * 1024;   // 64 KiB hard payload ceiling (anti-OOM)
+static constexpr size_t   MAX_FRAME_SIZE     = HEADER_SIZE + MAX_PAYLOAD_SIZE;
+static constexpr size_t   MAX_DEVICE_ID_SIZE = 128;         // Max allowed length for device_id
 
 // Supported command types carried in the 2-byte `cmd` header field.
 enum Command : uint16_t {

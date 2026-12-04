@@ -38,6 +38,11 @@ int DeviceMessage::encode(struct iovec vectors[], int max) {
         return -1;
     }
 
+    if (payload_.size() > MAX_PAYLOAD_SIZE) {
+        errno = EMSGSIZE;
+        return -1;
+    }
+
     // Step 1: Convert multi-byte header integers from Host Byte Order (typically
     // little-endian on x86_64) to Network Byte Order (big-endian) so machines
     // with different CPU architectures interpret the header identically.
@@ -116,15 +121,25 @@ int DeviceMessage::append(const void* buf, size_t* size) {
         body_size_     = ntohl(net_len);
         expected_crc_  = ntohl(net_crc);
 
-        // Validate magic marker and protect against oversized/malicious frames.
-        if (magic != FRAME_MAGIC || body_size_ > this->size_limit) {
+        // Validate magic marker and enforce BOTH our hard protocol ceiling
+        // (MAX_PAYLOAD_SIZE) and any tighter Workflow size_limit BEFORE reserve().
+        if (magic != FRAME_MAGIC) {
             errno = EBADMSG;
             return -1; // Protocol error -> Workflow drops connection
         }
 
+        const size_t effective_limit =
+            std::min<size_t>(MAX_PAYLOAD_SIZE, this->size_limit);
+        if (body_size_ > effective_limit) {
+            errno = EMSGSIZE;
+            return -1; // Oversize frame -> reject immediately without allocating
+        }
+
         // Pre-allocate exact capacity for payload_ to avoid repeated heap
         // reallocations and copies if the body arrives in multiple TCP chunks.
-        payload_.reserve(body_size_);
+        if (body_size_ > 0) {
+            payload_.reserve(body_size_);
+        }
     }
 
     // =========================================================================

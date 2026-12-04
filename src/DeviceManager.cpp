@@ -11,9 +11,9 @@ namespace devicehub {
 // Hashes `device_id` to 1 of 16 shards and locks ONLY that shard's mutex.
 // -----------------------------------------------------------------------------
 void DeviceManager::on_heartbeat(const std::string& device_id) {
+    auto now = std::chrono::steady_clock::now();
     Shard& shard = get_shard(device_id);
     std::lock_guard<std::mutex> lock(shard.mutex);
-    time_t now = time(nullptr);
 
     auto it = shard.devices.find(device_id);
     if (it == shard.devices.end()) {
@@ -31,9 +31,9 @@ void DeviceManager::on_heartbeat(const std::string& device_id) {
 // Updates latest metrics and heartbeat timestamp in the device's own shard.
 // -----------------------------------------------------------------------------
 void DeviceManager::on_telemetry(const std::string& device_id, const std::string& data) {
+    auto now = std::chrono::steady_clock::now();
     Shard& shard = get_shard(device_id);
     std::lock_guard<std::mutex> lock(shard.mutex);
-    time_t now = time(nullptr);
 
     auto it = shard.devices.find(device_id);
     if (it == shard.devices.end()) {
@@ -52,9 +52,11 @@ void DeviceManager::on_telemetry(const std::string& device_id, const std::string
 // Visits each of the 16 shards ONE AT A TIME. Each loop iteration locks a single
 // shard, evicts timed-out devices in that shard, and immediately releases the
 // lock at the end of the iteration so other shards stay completely unblocked.
+// Uses steady_clock so system wall-clock / NTP adjustments cannot trigger false
+// timeout evictions.
 // -----------------------------------------------------------------------------
 size_t DeviceManager::cleanup_expired(int timeout_sec) {
-    time_t now = time(nullptr);
+    auto now = std::chrono::steady_clock::now();
     size_t removed = 0;
 
     for (size_t i = 0; i < NUM_SHARDS; ++i) {
@@ -64,7 +66,9 @@ size_t DeviceManager::cleanup_expired(int timeout_sec) {
 
         // Safe erase-while-iterating pattern to avoid iterator invalidation.
         for (auto it = dev_map.begin(); it != dev_map.end(); ) {
-            if (now - it->second.last_seen > timeout_sec) {
+            auto idle_sec = std::chrono::duration_cast<std::chrono::seconds>(
+                now - it->second.last_seen).count();
+            if (idle_sec > timeout_sec) {
                 printf("[Manager] device OFFLINE (timeout): %s\n",
                        it->first.c_str());
                 it = dev_map.erase(it);

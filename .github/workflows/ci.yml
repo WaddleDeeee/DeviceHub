@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout DeviceHub
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libssl-dev libgtest-dev python3
+
+      - name: Cache Sogou Workflow headers and libraries
+        id: cache-workflow
+        uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/workflow/_include
+            /tmp/workflow/_lib
+          key: sogou-workflow-ubuntu2404-e10e5df9
+
+      - name: Build Sogou Workflow (pinned commit e10e5df9)
+        if: steps.cache-workflow.outputs.cache-hit != 'true'
+        run: |
+          git clone https://github.com/sogou/workflow.git /tmp/workflow
+          git -C /tmp/workflow checkout e10e5df9
+          cmake -S /tmp/workflow -B /tmp/workflow/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/workflow/build -j$(nproc)
+
+      - name: Configure and build DeviceHub (Release)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DWORKFLOW_ROOT=/tmp/workflow
+          cmake --build build -j$(nproc)
+
+      - name: Run unit and E2E regression tests (Release)
+        run: |
+          ctest --test-dir build --output-on-failure
+
+      - name: Build and run unit tests with ASan + UBSan
+        run: |
+          cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug \
+            -DWORKFLOW_ROOT=/tmp/workflow \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          cmake --build build-asan --target devicehub_tests -j$(nproc)
+          ASAN_OPTIONS=detect_leaks=1 ctest --test-dir build-asan -E E2ERegressionSuite --output-on-failure

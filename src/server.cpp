@@ -10,10 +10,12 @@
 //   - server.cpp      : Port 9000 binary dispatcher, patrol timer, and main()
 // =============================================================================
 
-#include <signal.h> // signal(), SIGINT
+#include <signal.h> // signal(), SIGINT, SIGTERM
 #include <stdio.h>
 #include <stdlib.h>
 
+#include <atomic>
+#include <cmath>
 #include <string>
 
 #include "workflow/WFFacilities.h"  // WFFacilities::WaitGroup
@@ -35,23 +37,30 @@ using DeviceServer = WFServer<DeviceRequest, DeviceResponse>;
 // =============================================================================
 // Shared Gateway Components
 // =============================================================================
-static DeviceManager   g_manager;
-static ServerMetrics   g_metrics;
-static TelemetryLogger g_logger;
-static RateLimiter     g_limiter(5000.0, 500.0); // Default: 5000 req/s, burst 500
+static DeviceManager     g_manager;
+static ServerMetrics     g_metrics;
+static TelemetryLogger   g_logger;
+static RateLimiter       g_limiter(5000.0, 500.0); // Default: 5000 req/s, burst 500
+static bool              g_wal_enabled = true;
+static std::atomic<bool> g_shutting_down(false);
 
 // =============================================================================
 // Background Health Check: Periodic Async Timer (No Extra Thread Needed)
 // =============================================================================
 void cleanup_timer_cb(WFTimerTask* timer) {
-    // Stop rescheduling if canceled during graceful shutdown.
-    if (timer->get_state() != WFT_STATE_SUCCESS) {
+    // Stop rescheduling if canceled or if graceful shutdown has started.
+    if (timer->get_state() != WFT_STATE_SUCCESS ||
+        g_shutting_down.load(std::memory_order_acquire)) {
         return;
     }
 
     // Evict devices idle > 10s and stale rate-limiter buckets idle > 60s.
     g_manager.cleanup_expired(10);
     g_limiter.cleanup_idle(60.0);
+
+    if (g_shutting_down.load(std::memory_order_acquire)) {
+        return;
+    }
 
     // Reschedule the next 5-second patrol in the same SeriesWork chain.
     WFTimerTask* next = WFTaskFactory::create_timer_task(
@@ -80,6 +89,8 @@ void process(DeviceTask* task) {
         // Expected payload: "<device_id>" -> replies "PONG:<device_id>".
         if (data.empty()) {
             resp->set_payload("ERR:EMPTY_ID");
+        } else if (data.size() > MAX_DEVICE_ID_SIZE) {
+            resp->set_payload("ERR:ID_TOO_LONG");
         } else {
             g_manager.on_heartbeat(data);
             resp->set_payload("PONG:" + data);
@@ -91,6 +102,8 @@ void process(DeviceTask* task) {
         size_t pos = data.find('|');
         if (pos == std::string::npos || pos == 0) {
             resp->set_payload("ERR:BAD_FORMAT");
+        } else if (pos > MAX_DEVICE_ID_SIZE) {
+            resp->set_payload("ERR:ID_TOO_LONG");
         } else {
             std::string dev_id  = data.substr(0, pos);
             std::string metrics = data.substr(pos + 1);
@@ -102,13 +115,25 @@ void process(DeviceTask* task) {
                 return;
             }
 
-            g_manager.on_telemetry(dev_id, metrics);
+            if (!g_wal_enabled) {
+                g_manager.on_telemetry(dev_id, metrics);
+                resp->set_payload("ACK:" + dev_id);
+                return;
+            }
 
-            // Append telemetry to WAL asynchronously; Workflow defers sending
-            // `resp` until this File I/O task finishes and sets the payload.
+            // Append telemetry to WAL asynchronously BEFORE updating in-memory
+            // DeviceManager so a failed disk write never pollutes QUERY / /devices.
+            // Workflow defers sending `resp` until this File I/O task (including
+            // any short-write continuations) finishes and sets the payload.
             WFFileIOTask* io_task = g_logger.create_write_task(
-                dev_id, metrics, [resp, dev_id](bool ok) {
-                    resp->set_payload(ok ? ("ACK:" + dev_id) : "ERR:DISK_WRITE");
+                dev_id, metrics, [resp, dev_id, metrics](bool ok) {
+                    if (ok) {
+                        g_manager.on_telemetry(dev_id, metrics);
+                        resp->set_payload("ACK:" + dev_id);
+                    } else {
+                        g_metrics.disk_error_count.fetch_add(1, std::memory_order_relaxed);
+                        resp->set_payload("ERR:DISK_WRITE");
+                    }
                 });
             series_of(task)->push_back(io_task);
         }
@@ -136,50 +161,102 @@ static WFFacilities::WaitGroup wait_group(1);
 
 void sig_handler(int signo) {
     (void)signo;
-    wait_group.done();
+    if (!g_shutting_down.exchange(true, std::memory_order_acq_rel)) {
+        wait_group.done();
+    }
 }
 
+namespace {
+
+bool parse_port(const char* s, unsigned short& out) {
+    if (!s || *s == '\0') return false;
+    char* end = nullptr;
+    long v = strtol(s, &end, 10);
+    if (*end != '\0' || v < 1 || v > 65535) return false;
+    out = static_cast<unsigned short>(v);
+    return true;
+}
+
+bool parse_nonneg_double(const char* s, double& out) {
+    if (!s || *s == '\0') return false;
+    char* end = nullptr;
+    double v = strtod(s, &end);
+    if (*end != '\0' || !std::isfinite(v) || v < 0.0) return false;
+    out = v;
+    return true;
+}
+
+} // namespace
+
 int main(int argc, char* argv[]) {
-    // Optional CLI args: ./devicehub_server [bin_port] [http_port] [rate_per_sec] [burst]
-    unsigned short bin_port  = (argc >= 2) ? atoi(argv[1]) : 9000;
-    unsigned short http_port = (argc >= 3) ? atoi(argv[2]) : 8080;
-    double rate_per_sec      = (argc >= 4) ? atof(argv[3]) : 5000.0;
-    double burst_capacity    = (argc >= 5) ? atof(argv[4]) : 500.0;
+    // Optional CLI args:
+    //   ./devicehub_server [bin_port=9000] [http_port=8080] [rate_per_sec=5000] [burst=500] [wal_path=telemetry.log|none]
+    unsigned short bin_port  = 9000;
+    unsigned short http_port = 8080;
+    double rate_per_sec      = 5000.0;
+    double burst_capacity    = 500.0;
+    std::string wal_path     = "telemetry.log";
+
+    if ((argc >= 2 && !parse_port(argv[1], bin_port)) ||
+        (argc >= 3 && !parse_port(argv[2], http_port)) ||
+        (argc >= 4 && !parse_nonneg_double(argv[3], rate_per_sec)) ||
+        (argc >= 5 && !parse_nonneg_double(argv[4], burst_capacity))) {
+        fprintf(stderr,
+                "Usage: %s [bin_port=1..65535] [http_port=1..65535] "
+                "[rate_per_sec>=0] [burst>=0] [wal_path=telemetry.log|none]\n",
+                argv[0]);
+        return 1;
+    }
+    if (argc >= 6) {
+        wal_path = argv[5];
+    }
 
     g_limiter.configure(rate_per_sec, burst_capacity);
+    g_wal_enabled = (wal_path != "none");
 
     signal(SIGINT, sig_handler);
+    signal(SIGTERM, sig_handler);
 
-    if (!g_logger.open_file("telemetry.log")) {
+    if (g_wal_enabled && !g_logger.open_file(wal_path)) {
         return 1;
     }
 
     HttpAdmin http_admin(g_manager, g_metrics);
-    DeviceServer bin_server(process);
+    WFServerParams bin_params = SERVER_PARAMS_DEFAULT;
+    bin_params.request_size_limit = MAX_PAYLOAD_SIZE;
+    DeviceServer bin_server(&bin_params, process);
     WFHttpServer http_server([&http_admin](WFHttpTask* task) {
         http_admin.handle(task);
     });
 
-    if (bin_server.start(bin_port) == 0 && http_server.start(http_port) == 0) {
-        printf("DeviceHub server started: binary=%u, http_admin=%u, rate=%.1f/s, burst=%.1f\n",
-               bin_port, http_port, rate_per_sec, burst_capacity);
-        fflush(stdout);
-
-        WFTaskFactory::create_timer_task("cleanup_timer", 5, 0, cleanup_timer_cb)->start();
-
-        // Block main thread until SIGINT (Ctrl+C) arrives.
-        wait_group.wait();
-
-        // Drain in-flight requests cleanly before closing the WAL descriptor.
-        WFTaskFactory::cancel_by_name("cleanup_timer");
-        http_server.stop();
-        bin_server.stop();
-        g_logger.close_file();
-    } else {
-        perror("Cannot start DeviceHub servers");
+    if (bin_server.start(bin_port) != 0) {
+        perror("Cannot start DeviceHub binary server");
         g_logger.close_file();
         return 1;
     }
+
+    if (http_server.start(http_port) != 0) {
+        perror("Cannot start DeviceHub HTTP admin server");
+        bin_server.stop();
+        g_logger.close_file();
+        return 1;
+    }
+
+    printf("DeviceHub server started: binary=%u, http_admin=%u, rate=%.1f/s, burst=%.1f, wal=%s\n",
+           bin_port, http_port, rate_per_sec, burst_capacity,
+           g_wal_enabled ? wal_path.c_str() : "disabled");
+    fflush(stdout);
+
+    WFTaskFactory::create_timer_task("cleanup_timer", 5, 0, cleanup_timer_cb)->start();
+
+    // Block main thread until SIGINT or SIGTERM arrives.
+    wait_group.wait();
+
+    // Drain in-flight requests cleanly before closing the WAL descriptor.
+    WFTaskFactory::cancel_by_name("cleanup_timer");
+    http_server.stop();
+    bin_server.stop();
+    g_logger.close_file();
 
     return 0;
 }

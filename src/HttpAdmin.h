@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include <atomic>
+#include <string>
 
 #include "workflow/WFHttpServer.h" // WFHttpTask
 
@@ -19,12 +20,14 @@ struct ServerMetrics {
     std::atomic<uint64_t> heartbeat_count;
     std::atomic<uint64_t> telemetry_count;
     std::atomic<uint64_t> rate_limited_count;
+    std::atomic<uint64_t> disk_error_count;
 
     ServerMetrics()
         : total_requests(0),
           heartbeat_count(0),
           telemetry_count(0),
-          rate_limited_count(0) {}
+          rate_limited_count(0),
+          disk_error_count(0) {}
 };
 
 // =============================================================================
@@ -41,6 +44,15 @@ public:
 
     // Handle an incoming HTTP admin request.
     void handle(WFHttpTask* task) const;
+
+    // Escape an arbitrary byte string for safe embedding inside a JSON string
+    // literal (RFC 8259). Replaces malformed UTF-8 bytes with \ufffd.
+    static std::string json_escape(const std::string& input);
+
+    // Render JSON response payloads for each read-only endpoint.
+    std::string build_devices_json() const;
+    std::string build_health_json() const;
+    std::string build_metrics_json() const;
 
 private:
     const DeviceManager& manager_;
